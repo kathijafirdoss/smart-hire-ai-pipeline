@@ -1,126 +1,216 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 
-function App() {
-  const [file, setFile] = useState(null);
+// ==========================================
+// 📊 INTERVIEWER-FACING ANALYTICS COMPONENT
+// ==========================================
+function AnalyticsDashboard({ matchScore, competencyCount, gapsCount }) {
+  const skillData = [
+    { subject: 'Core Alignment', A: matchScore, fullMark: 100 },
+    { subject: 'Keyword Density', A: Math.min(competencyCount * 6.5, 100), fullMark: 100 },
+    { subject: 'Gap Minimization', A: Math.max(100 - (gapsCount * 12), 15), fullMark: 100 },
+    { subject: 'Pipeline Match', A: matchScore >= 95 ? 100 : matchScore + 3, fullMark: 100 },
+  ];
+
+  return (
+    <div style={{ background: '#f8fafc', padding: '24px', borderRadius: '12px', marginTop: '30px', border: '1px solid #e2e8f0' }}>
+      <h3 style={{ color: '#1e293b', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        📊 Advanced Pipeline System Analytics
+      </h3>
+      <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div style={{ width: '100%', maxWidth: '440px', height: '300px', background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <h4 style={{ textAlign: 'center', margin: '0 0 10px 0', color: '#64748b', fontSize: '14px' }}>Aptitude Area Vector Coverage</h4>
+          <ResponsiveContainer width="100%" height="90%">
+            <RadarChart cx="50%" cy="50%" outerRadius="70%" data={skillData}>
+              <PolarGrid stroke="#e2e8f0" />
+              <PolarAngleAxis dataKey="subject" tick={{ fill: '#475569', fontSize: 11 }} />
+              <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9 }} />
+              <Radar name="Match Metric" dataKey="A" stroke="#10b981" fill="#10b981" fillOpacity={0.35} />
+            </RadarChart>
+          </ResponsiveContainer>
+        </div>
+        <div style={{ width: '100%', maxWidth: '440px', height: '300px', background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+          <h4 style={{ textAlign: 'center', margin: '0 0 10px 0', color: '#64748b', fontSize: '14px' }}>Parameter Variance Breakdown</h4>
+          <ResponsiveContainer width="100%" height="90%">
+            <BarChart data={skillData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+              <XAxis dataKey="subject" tick={{ fill: '#64748b', fontSize: 10 }} />
+              <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+              <Tooltip />
+              <Bar dataKey="A" fill="#3b82f6" radius={[4, 4, 0, 0]} name="Score %" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 🚀 MAIN WORKFLOW SYSTEM
+// ==========================================
+export default function App() {
   const [resumeText, setResumeText] = useState('');
-  const [jd, setJd] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
+  const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
+  const [analysisResult, setAnalysisResult] = useState(null);
 
-  const handleAnalyze = async () => {
-    if (!file && !resumeText.trim()) {
-      alert("⚠️ Please provide a resume! Upload your PDF in Step 1 or paste your resume text.");
-      return;
-    }
-    if (!jd.trim()) {
-      alert("⚠️ Please paste a Target Job Description in Step 2!");
+  const handleAnalyze = async (e) => {
+    e.preventDefault();
+    if (!jobDescription || (!resumeText && !file)) {
+      alert('Please provide a Job Description and either paste text OR upload a Resume PDF.');
       return;
     }
 
     setLoading(true);
-    setResult(null);
-    
-    // Constructing FormData to mirror the exact backend requirements
-    const formData = new FormData();
-    if (file) {
-      formData.append('file', file);
-    }
-    if (resumeText.trim()) {
-      formData.append('resume_text', resumeText.trim());
-    }
-    
-    // Feeding BOTH fields expected by your working FastAPI setup
-    formData.append('job_description', jd.trim());
-    formData.append('job_desc', jd.trim());
-
     try {
-      // Direct post route to your active backend port
-      const response = await axios.post(`http://127.0.0.1:8000/match-job`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      const formData = new FormData();
+      formData.append('job_description', jobDescription);
+      
+      let endpoint = 'http://127.0.0.1:8000/api/analyze';
+      
+      if (file) {
+        formData.append('file', file);
+        endpoint = 'http://127.0.0.1:8000/api/analyze-file';
+      } else {
+        formData.append('resume_text', resumeText);
+      }
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        body: formData,
       });
-      setResult(response.data);
+
+      if (!response.ok) throw new Error('Server upload parsing pipeline error.');
+      const data = await response.json();
+      setAnalysisResult(data);
     } catch (error) {
-      console.error("Connection Interface Failure:", error);
-      const serverErr = error.response?.data?.detail || "Network connection drop. Verify your backend console window.";
-      alert(`Error Message: ${JSON.stringify(serverErr)}`);
+      console.error(error);
+      alert('Analysis processing failed. Ensure backend server is running on port 8000.');
     } finally {
       setLoading(false);
     }
   };
 
+  const handleClearFile = () => {
+    setFile(null);
+  };
+
   return (
-    <div style={{ padding: '30px', fontFamily: '"Segoe UI", Tahoma, Geneva, Verdana, sans-serif', maxWidth: '950px', margin: '0 auto', color: '#1F2937' }}>
+    <div style={{ maxWidth: '1000px', margin: '40px auto', padding: '0 20px', fontFamily: 'system-ui, sans-serif', color: '#334155' }}>
       <header style={{ textAlign: 'center', marginBottom: '40px' }}>
-        <h1 style={{ color: '#4F46E5', fontSize: '2.5rem', marginBottom: '10px' }}>🎯 SmartHire-AI</h1>
-        <p style={{ color: '#6B7280', fontSize: '1.1rem' }}>Enterprise Placement & Performance Analytics Hub</p>
+        <h1 style={{ fontSize: '2.5rem', color: '#1e293b', margin: '0 0 8px 0' }}>SmartHire AI</h1>
+        <p style={{ color: '#64748b', margin: 0, fontSize: '1.1rem' }}>Enterprise-Grade Full Stack ATS Optimization Pipeline</p>
       </header>
-      
-      <div style={{ background: '#F9FAFB', padding: '30px', borderRadius: '16px', border: '1px solid #E5E7EB', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', marginBottom: '30px' }}>
-        <h3 style={{ marginTop: 0, color: '#374151', fontSize: '1.25rem' }}>📁 Step 1: Supply Candidate Profile Data</h3>
-        <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#4B5563' }}>Upload Document (PDF format only):</label>
-        <input type="file" accept=".pdf" onChange={(e) => setFile(e.target.files[0])} style={{ marginBottom: '20px', display: 'block', padding: '8px', background: '#FFF', border: '1px solid #D1D5DB', borderRadius: '8px', width: '100%' }} />
-        
-        <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#4B5563' }}>Alternative: Paste Raw Profile Text Stream</label>
-        <textarea rows="4" placeholder="If your document reader errors out, paste text manually..." value={resumeText} onChange={(e) => setResumeText(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #D1D5DB', fontSize: '14px', marginBottom: '25px', resize: 'vertical' }} />
-        
-        <hr style={{ border: '0', borderTop: '1px solid #E5E7EB', margin: '25px 0' }} />
-        
-        <h3 style={{ color: '#374151', fontSize: '1.25rem' }}>📝 Step 2: Target Framework Specification</h3>
-        <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#4B5563' }}>Paste Core Job Requirements:</label>
-        <textarea rows="6" placeholder="Paste structural system responsibilities or target framework definitions here..." value={jd} onChange={(e) => setJd(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #D1D5DB', fontSize: '14px', resize: 'vertical' }} />
-      </div>
 
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '40px' }}>
-        <button onClick={handleAnalyze} disabled={loading} style={{ background: '#4F46E5', color: '#FFF', border: 'none', padding: '16px 36px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '18px', boxShadow: '0 4px 10px rgba(79, 70, 229, 0.3)', transition: 'all 0.2s' }}>
-          {loading ? "⚡ Processing via Gemini Engine..." : "Analyze ATS Match Score"}
-        </button>
-      </div>
-
-      {result && (
-        <div style={{ background: '#FFF', padding: '30px', borderRadius: '16px', border: '1px solid #E5E7EB', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #F3F4F6', paddingBottom: '15px', marginBottom: '20px' }}>
-            <h2 style={{ margin: 0, color: '#111827' }}>📊 Pipeline Execution Analysis Output</h2>
-            <div style={{ background: result.match_percentage >= 70 ? '#DEF7EC' : '#FEDEE0', color: result.match_percentage >= 70 ? '#03543F' : '#9B1C1C', padding: '8px 16px', borderRadius: '20px', fontWeight: 'bold', fontSize: '1.1rem' }}>
-              Match Score: {result.match_percentage}%
-            </div>
-          </div>
+      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '32px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
+        <form onSubmit={handleAnalyze} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
-          <div style={{ marginBottom: '20px' }}>
-            <h4 style={{ color: '#065F46', marginBottom: '8px' }}>✅ Verified Competency Alignment</h4>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {result.matched_skills?.map((skill, index) => (
-                <span key={index} style={{ background: '#E6F4EA', color: '#137333', padding: '6px 12px', borderRadius: '6px', fontSize: '14px', fontWeight: '500' }}>{skill}</span>
-              ))}
-            </div>
+          {/* File Upload Component */}
+          <div style={{ border: file ? '2px solid #10b981' : '2px dashed #cbd5e1', padding: '24px', borderRadius: '8px', textAlign: 'center', background: '#f8fafc', transition: 'all 0.2s' }}>
+            <label style={{ cursor: 'pointer', fontWeight: '600', color: '#2563eb', display: 'block' }}>
+              📁 Click to Upload Resume Document (.pdf)
+              <input type="file" accept=".pdf" onChange={(e) => { setFile(e.target.files[0]); }} style={{ display: 'none' }} />
+            </label>
+            {file ? (
+              <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+                <span style={{ color: '#10b981', fontWeight: '500' }}>✓ Selected: {file.name}</span>
+                <button type="button" onClick={handleClearFile} style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '2px 8px', borderRadius: '4px', fontSize: '0.75rem', cursor: 'pointer' }}>
+                  Remove File
+                </button>
+              </div>
+            ) : (
+              <p style={{ margin: '4px 0 0 0', color: '#94a3b8', fontSize: '0.85rem' }}>Optional: Uploading a file skips the manual box below</p>
+            )}
           </div>
 
-          <div style={{ marginBottom: '20px' }}>
-            <h4 style={{ color: '#9B1C1C', marginBottom: '8px' }}>⚠️ Identified Critical Framework Gaps</h4>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {result.missing_skills?.map((skill, index) => (
-                <span key={index} style={{ background: '#FCE8E6', color: '#C5221F', padding: '6px 12px', borderRadius: '6px', fontSize: '14px', fontWeight: '500' }}>{skill}</span>
-              ))}
+          {/* Side-by-Side Dual Dark-Themed Input Layout Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', minHeight: '260px' }}>
+            
+            {/* Box 1: Alternative Raw Text Stream Input (NOW IN EXECUTIVE DARK MODE 🌙) */}
+            <div>
+              <label style={{ display: 'block', fontWeight: '600', marginBottom: '8px', color: '#475569' }}>📋 Alternative: Paste Raw Text Stream</label>
+              <textarea
+                value={resumeText}
+                onChange={(e) => setResumeText(e.target.value)}
+                placeholder="Paste candidate experience profiles manually..."
+                style={{ 
+                  width: '100%', 
+                  height: '85%', 
+                  padding: '12px', 
+                  border: '1px solid #475569', 
+                  borderRadius: '8px', 
+                  resize: 'none', 
+                  background: '#334155', 
+                  color: '#f8fafc', 
+                  fontFamily: 'inherit' 
+                }}
+              />
             </div>
+
+            {/* Box 2: Core Job Requirements Input */}
+            <div>
+              <label style={{ display: 'block', fontWeight: '600', marginBottom: '8px', color: '#475569' }}>💼 Paste Core Job Requirements</label>
+              <textarea
+                value={jobDescription}
+                onChange={(e) => setJobDescription(e.target.value)}
+                placeholder="Paste target job structure rules here..."
+                style={{ 
+                  width: '100%', 
+                  height: '85%', 
+                  padding: '12px', 
+                  border: '1px solid #cbd5e1', 
+                  borderRadius: '8px', 
+                  resize: 'none', 
+                  background: '#334155', 
+                  color: '#f8fafc', 
+                  fontFamily: 'inherit' 
+                }}
+              />
+            </div>
+
           </div>
 
-          <div style={{ marginBottom: '20px' }}>
-            <h4 style={{ color: '#1E3A8A', marginBottom: '8px' }}>💡 Optimization Feedback Strategy</h4>
-            <p style={{ background: '#EFF6FF', color: '#1E40AF', padding: '15px', borderRadius: '8px', fontSize: '14.5px', lineHeight: '1.6', margin: 0 }}>{result.resume_feedback}</p>
-          </div>
+          <button type="submit" disabled={loading} style={{ padding: '14px', background: loading ? '#94a3b8' : '#2563eb', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: '600', cursor: loading ? 'not-allowed' : 'pointer' }}>
+            {loading ? '⚙️ Processing Multi-part Document Streams...' : '🚀 Analyze ATS Match Score'}
+          </button>
+        </form>
+      </div>
 
-          <div>
-            <h4 style={{ color: '#854D0E', marginBottom: '8px' }}>🔍 High-Impact ATS Target Keywords</h4>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {result.keyword_suggestions?.map((kw, index) => (
-                <span key={index} style={{ background: '#FEF9C3', color: '#713F12', padding: '6px 12px', borderRadius: '6px', fontSize: '13px' }}>{kw}</span>
-              ))}
+      {/* Analysis Output View Render Pipeline */}
+      {analysisResult && (
+        <div style={{ marginTop: '40px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '32px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #f1f5f9', paddingBottom: '16px', marginBottom: '24px' }}>
+            <h2 style={{ margin: 0, color: '#1e293b' }}>📊 Pipeline Execution Analysis Output</h2>
+            <div style={{ background: '#dcfce7', color: '#16a34a', fontWeight: '700', padding: '10px 20px', borderRadius: '9999px', fontSize: '1.2rem', border: '1px solid #bbf7d0' }}>
+              Match Score: {analysisResult.match_score || 0}%
             </div>
           </div>
+          <div style={{ marginBottom: '28px' }}>
+            <h4 style={{ color: '#16a34a', margin: '0 0 12px 0' }}>✅ Verified Competency Alignment</h4>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {analysisResult.verified_competencies?.map((skill, index) => <span key={index} style={{ background: '#f0fdf4', color: '#16a34a', border: '1px solid #bbf7d0', padding: '6px 12px', borderRadius: '6px', fontSize: '0.85rem' }}>{skill}</span>)}
+            </div>
+          </div>
+          <div style={{ marginBottom: '28px' }}>
+            <h4 style={{ color: '#dc2626', margin: '0 0 12px 0' }}>⚠️ Identified Critical Framework Gaps</h4>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {analysisResult.critical_gaps?.map((gap, index) => <span key={index} style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', padding: '6px 12px', borderRadius: '6px', fontSize: '0.85rem' }}>{gap}</span>)}
+            </div>
+          </div>
+          <div style={{ marginBottom: '28px', background: '#f8fafc', padding: '20px', borderRadius: '8px', borderLeft: '4px solid #3b82f6' }}>
+            <h4 style={{ color: '#2563eb', margin: '0 0 8px 0' }}>💡 Optimization Feedback Strategy</h4>
+            <p style={{ margin: 0, fontSize: '0.95rem', lineHeight: '1.6', color: '#475569' }}>{analysisResult.optimization_strategy}</p>
+          </div>
+          <div style={{ marginBottom: '28px' }}>
+            <h4 style={{ color: '#d97706', margin: '0 0 12px 0' }}>🔍 High-Impact ATS Target Keywords</h4>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {analysisResult.high_impact_keywords?.map((keyword, index) => <span key={index} style={{ background: '#fffbeb', color: '#d97706', border: '1px solid #fde68a', padding: '6px 12px', borderRadius: '6px', fontSize: '0.85rem' }}>{keyword}</span>)}
+            </div>
+          </div>
+          <AnalyticsDashboard matchScore={analysisResult.match_score || 0} competencyCount={analysisResult.verified_competencies?.length || 0} gapsCount={analysisResult.critical_gaps?.length || 0} />
         </div>
       )}
     </div>
   );
 }
-
-export default App;
