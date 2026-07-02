@@ -47,42 +47,42 @@ function App() {
     formData.append("job_description", jobDescription);
 
     try {
-      // 🌟 FIXED: Swapped to your live Render API endpoint
-      const response = await fetch("https://smarthire-ai-9m5g.onrender.com/match-job", {
+      // 🌟 FIXED: Routed to correct live API path on Render to resolve 404/Network drop issues
+      const response = await fetch("https://smarthire-ai-9m5g.onrender.com/api/analyze", {
         method: "POST",
         body: formData,
       });
 
       if (!response.ok) {
-        throw new Error("Server responded with an error status.");
+        throw new Error(`Server responded with status: ${response.status}`);
       }
 
       const data = await response.json();
       setAnalysisData(data);
     } catch (error) {
       console.error("Analysis Error:", error);
-      alert("Analysis processing failed. Ensure your Render backend is awake and running.");
+      alert("Network connection drop or analysis processing failed. Verify your backend logs if it continues.");
     } finally {
       setLoading(false);
     }
   };
 
-  // --- DATA TRANSFORMATIONS ---
+  // --- DATA TRANSFORMATIONS WITH OPTIONAL CHAINING ---
   const getRadarData = () => {
     if (!analysisData) return [];
-    // 🌟 FIXED: Added optional chaining fallback to avoid crashes if keywords list is absent
+    // 🌟 SAFE: Prevents crashes if missing_keywords array is missing from payload
     const missingKeywordsCount = analysisData.missing_keywords?.length || 0;
     return [
       { subject: 'Skills Match', score: analysisData.match_score || 0, fullMark: 100 },
       { subject: 'Experience Alignment', score: (analysisData.match_score > 20 ? analysisData.match_score - 10 : 30), fullMark: 100 },
-      { subject: 'Keyword Presence', score: 100 - (missingKeywordsCount * 10 || 20), fullMark: 100 },
+      { subject: 'Keyword Presence', score: Math.max(0, 100 - (missingKeywordsCount * 10)), fullMark: 100 },
       { subject: 'Role Relevancy', score: analysisData.match_score || 0, fullMark: 100 },
     ];
   };
 
   const getBarData = () => {
     if (!analysisData) return [];
-    // 🌟 FIXED: Added optional chaining fallback
+    // 🌟 SAFE: Prevents crashes if missing_keywords array is missing from payload
     const missingKeywordsCount = analysisData.missing_keywords?.length || 0;
     return [
       { name: 'Core Match Score', Score: analysisData.match_score || 0 },
@@ -159,7 +159,7 @@ function App() {
             disabled={loading}
             style={{ padding: '12px 30px', background: '#0066cc', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer', width: '100%', maxWidth: '400px' }}
           >
-            {loading ? "🔄 Processing Dynamic AI Streams..." : "🚀 Analyze Job Match"}
+            {loading ? "🔄 Processing via Gemini Engine..." : "🚀 Analyze Job Match"}
           </button>
         </div>
 
