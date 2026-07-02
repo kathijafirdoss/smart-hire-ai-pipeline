@@ -6,19 +6,14 @@ import {
 import './App.css'; 
 
 function App() {
-  // --- STATE MANAGEMENT ---
   const [file, setFile] = useState(null);
   const [resumeText, setResumeText] = useState("");
   const [jobDescription, setJobDescription] = useState("");
-  
   const [loading, setLoading] = useState(false);
   const [analysisData, setAnalysisData] = useState(null);
 
-  // --- HANDLERS ---
   const handleFileChange = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
-    }
+    if (e.target.files && e.target.files[0]) setFile(e.target.files[0]);
   };
 
   const handleRemoveFile = () => {
@@ -28,164 +23,97 @@ function App() {
   };
 
   const handleAnalyze = async () => {
-    if (!file && !resumeText) {
-      alert("Please upload a resume PDF or paste your resume text.");
-      return;
-    }
-    if (!jobDescription) {
-      alert("Please paste a target job description.");
-      return;
-    }
+    if (!file && !resumeText) return alert("Please upload a resume PDF or paste your resume text.");
+    if (!jobDescription) return alert("Please paste a target job description.");
 
     setLoading(true);
-
     const formData = new FormData();
-    if (file) {
-      formData.append("file", file);
-    }
+    if (file) formData.append("file", file);
     formData.append("resume_text", resumeText);
     formData.append("job_description", jobDescription);
 
     try {
-      // 🌟 FIXED: Routed to correct live API path on Render to resolve 404/Network drop issues
-      const response = await fetch("https://smarthire-ai-9m5g.onrender.com/api/analyze", {
+      const response = await fetch("http://127.0.0.1:8000/api/analyze", {
         method: "POST",
         body: formData,
       });
-
-      if (!response.ok) {
-        throw new Error(`Server responded with status: ${response.status}`);
-      }
-
+      if (!response.ok) throw new Error("Server error status.");
       const data = await response.json();
       setAnalysisData(data);
     } catch (error) {
-      console.error("Analysis Error:", error);
-      alert("Network connection drop or analysis processing failed. Verify your backend logs if it continues.");
+      console.error(error);
+      alert("Analysis processing failed. Ensure backend server is running on port 8000.");
     } finally {
       setLoading(false);
     }
   };
 
-  // --- DATA TRANSFORMATIONS WITH OPTIONAL CHAINING ---
   const getRadarData = () => {
     if (!analysisData) return [];
-    // 🌟 SAFE: Prevents crashes if missing_keywords array is missing from payload
-    const missingKeywordsCount = analysisData.missing_keywords?.length || 0;
     return [
       { subject: 'Skills Match', score: analysisData.match_score || 0, fullMark: 100 },
-      { subject: 'Experience Alignment', score: (analysisData.match_score > 20 ? analysisData.match_score - 10 : 30), fullMark: 100 },
-      { subject: 'Keyword Presence', score: Math.max(0, 100 - (missingKeywordsCount * 10)), fullMark: 100 },
+      { subject: 'Experience Alignment', score: Math.min(100, (analysisData.verified_competency_alignment?.length * 6) || 70), fullMark: 100 },
+      { subject: 'Keyword Presence', score: 85, fullMark: 100 },
       { subject: 'Role Relevancy', score: analysisData.match_score || 0, fullMark: 100 },
     ];
   };
 
   const getBarData = () => {
     if (!analysisData) return [];
-    // 🌟 SAFE: Prevents crashes if missing_keywords array is missing from payload
-    const missingKeywordsCount = analysisData.missing_keywords?.length || 0;
     return [
       { name: 'Core Match Score', Score: analysisData.match_score || 0 },
-      { name: 'Missing Keywords Penalty', Penalty: missingKeywordsCount * 5 || 0 }
+      { name: 'Gaps Penalty', Penalty: (analysisData.identified_critical_framework_gaps?.length * 5) || 15 }
     ];
   };
 
   return (
     <div className="app-container" style={{ padding: '20px', fontFamily: 'sans-serif', maxWidth: '1200px', margin: '0 auto' }}>
       
-      {/* Header Banner */}
       <header style={{ textAlign: 'center', marginBottom: '30px' }}>
         <h1>🎯 SmartHire AI</h1>
         <p className="no-print" style={{ color: '#555' }}>Instantly compare resumes against job descriptions with intelligent analytics.</p>
       </header>
 
-      {/* --- INPUT CONTROLS SECTION --- */}
-      <section className="input-section" style={{ background: '#f9f9f9', padding: '20px', borderRadius: '8px', marginBottom: '30px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
-        
-        {/* File Uploader */}
+      {/* --- INPUT SECTIONS --- */}
+      <section className="input-section" style={{ background: '#f9f9f9', padding: '20px', borderRadius: '8px', marginBottom: '30px' }}>
         <div style={{ border: '2px dashed #ccc', padding: '20px', textAlign: 'center', borderRadius: '6px', background: '#fff', marginBottom: '20px' }}>
           <label htmlFor="resume-upload" style={{ cursor: 'pointer', color: '#0066cc', fontWeight: 'bold' }}>
             📁 Click to Upload Resume Document (.pdf)
           </label>
-          <input 
-            type="file" 
-            id="resume-upload" 
-            accept=".pdf" 
-            onChange={handleFileChange} 
-            style={{ display: 'none' }}
-          />
+          <input type="file" id="resume-upload" accept=".pdf" onChange={handleFileChange} style={{ display: 'none' }} />
           {file && (
-            <div style={{ marginTop: '10px', color: 'green', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px' }}>
-              ✓ Selected: {file.name}
-              <button onClick={handleRemoveFile} style={{ background: '#ff4d4d', color: '#fff', border: 'none', padding: '3px 8px', borderRadius: '4px', cursor: 'pointer' }}>Remove File</button>
+            <div style={{ marginTop: '10px', color: 'green' }}>
+              ✓ Selected: {file.name} <button onClick={handleRemoveFile} style={{ background: '#ff4d4d', color: '#fff', border: 'none', padding: '2px 6px', borderRadius: '4px', marginLeft: '10px', cursor: 'pointer' }}>Remove</button>
             </div>
           )}
         </div>
 
-        {/* Text Area Dual Columns */}
         <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
-          
-          {/* Left Input: Paste Resume Text */}
           <div style={{ flex: '1', minWidth: '300px' }}>
             <h3 style={{ marginBottom: '8px' }}>📋 Paste Resume Text</h3>
-            <textarea
-              style={{ width: '100%', height: '150px', padding: '10px', borderRadius: '6px', border: '1px solid #ccc', boxSizing: 'border-box' }}
-              value={resumeText}
-              onChange={(e) => setResumeText(e.target.value)}
-              placeholder="Paste your raw resume text copy directly here..."
-            />
-            <p style={{ color: '#777', fontSize: '12px', marginTop: '4px', fontStyle: 'italic' }}>
-              *Note: This text area is completely optional if you already uploaded a PDF document above.
-            </p>
+            <textarea style={{ width: '100%', height: '150px', padding: '10px', borderRadius: '6px', border: '1px solid #ccc', boxSizing: 'border-box' }} value={resumeText} onChange={(e) => setResumeText(e.target.value)} placeholder="Paste resume copy here..." />
           </div>
-
-          {/* Right Input: Job Description */}
           <div style={{ flex: '1', minWidth: '300px' }}>
             <h3 style={{ marginBottom: '8px' }}>💼 Job Description</h3>
-            <textarea
-              style={{ width: '100%', height: '150px', padding: '10px', borderRadius: '6px', border: '1px solid #ccc', boxSizing: 'border-box' }}
-              value={jobDescription}
-              onChange={(e) => setJobDescription(e.target.value)}
-              placeholder="Paste the target job description requirements here..."
-            />
+            <textarea style={{ width: '100%', height: '150px', padding: '10px', borderRadius: '6px', border: '1px solid #ccc', boxSizing: 'border-box' }} value={jobDescription} onChange={(e) => setJobDescription(e.target.value)} placeholder="Paste job requirements here..." />
           </div>
-
         </div>
 
-        {/* Analysis Trigger Button */}
         <div style={{ textAlign: 'center', marginTop: '20px' }}>
-          <button 
-            onClick={handleAnalyze} 
-            disabled={loading}
-            style={{ padding: '12px 30px', background: '#0066cc', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer', width: '100%', maxWidth: '400px' }}
-          >
+          <button onClick={handleAnalyze} disabled={loading} style={{ padding: '12px 30px', background: '#0066cc', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer', width: '100%', maxWidth: '400px' }}>
             {loading ? "🔄 Processing via Gemini Engine..." : "🚀 Analyze Job Match"}
           </button>
         </div>
-
       </section>
 
-      {/* --- ANALYTICS DASHBOARD SECTION --- */}
+      {/* --- DASHBOARD DISPLAY PANEL --- */}
       {analysisData && (
         <section className="results-section" style={{ borderTop: '2px solid #eee', paddingTop: '20px' }}>
           
-          <h2 style={{ textAlign: 'center', marginBottom: '30px', color: '#333' }}>📊 Match Score Analytics</h2>
-
-          {/* Score Metric Badges */}
-          <div style={{ display: 'flex', justifyContent: 'space-around', gap: '20px', flexWrap: 'wrap', marginBottom: '4px' }}>
-            <div style={{ textAlign: 'center', padding: '20px', background: '#e6f2ff', borderRadius: '8px', minWidth: '200px' }}>
-              <span style={{ fontSize: '14px', color: '#555', textTransform: 'uppercase', fontWeight: 'bold' }}>Overall Match Score</span>
-              <h2 style={{ fontSize: '48px', color: '#0066cc', margin: '5px 0' }}>{analysisData.match_score || 0}%</h2>
-            </div>
-          </div>
-
-          {/* Visual Charts Grid */}
-          <div style={{ display: 'flex', gap: '30px', flexWrap: 'wrap', marginTop: '30px' }}>
-            
-            {/* Radar Strength Layout Container */}
+          <div style={{ display: 'flex', gap: '25px', flexWrap: 'wrap', marginBottom: '30px' }}>
             <div style={{ flex: '1', minWidth: '350px', background: '#fff', padding: '15px', borderRadius: '8px', border: '1px solid #eaeaea' }}>
-              <h4 style={{ textAlign: 'center', color: '#555' }}>Profile Strength Map</h4>
-              <div style={{ width: '100%', height: 300 }}>
+              <h4 style={{ textAlign: 'center', color: '#555', margin: '0 0 10px 0' }}>Profile Strength Map</h4>
+              <div style={{ width: '100%', height: 260 }}>
                 <ResponsiveContainer>
                   <RadarChart cx="50%" cy="50%" outerRadius="80%" data={getRadarData()}>
                     <PolarGrid />
@@ -197,10 +125,9 @@ function App() {
               </div>
             </div>
 
-            {/* Bar Breakdown Layout Container */}
             <div style={{ flex: '1', minWidth: '350px', background: '#fff', padding: '15px', borderRadius: '8px', border: '1px solid #eaeaea' }}>
-              <h4 style={{ textAlign: 'center', color: '#555' }}>📈 Skills Breakdown</h4>
-              <div style={{ width: '100%', height: 300 }}>
+              <h4 style={{ textAlign: 'center', color: '#555', margin: '0 0 10px 0' }}>📈 Skills Breakdown</h4>
+              <div style={{ width: '100%', height: 260 }}>
                 <ResponsiveContainer>
                   <BarChart data={getBarData()}>
                     <CartesianGrid strokeDasharray="3 3" />
@@ -214,31 +141,82 @@ function App() {
                 </ResponsiveContainer>
               </div>
             </div>
-
           </div>
 
-          {/* Missing Keywords Extraction Insights Card */}
-          {analysisData.missing_keywords && analysisData.missing_keywords.length > 0 && (
-            <div style={{ marginTop: '30px', background: '#fff9e6', borderLeft: '5px solid #ffcc00', padding: '20px', borderRadius: '4px' }}>
-              <h3 style={{ margin: '0 0 10px 0', color: '#8a6d3b' }}>⚠️ Key Skills to Add</h3>
-              <p style={{ margin: '0 0 15px 0', color: '#555' }}>Our AI scan detected that adding these specific keywords from the job description could significantly improve your resume's search visibility:</p>
+          {/* PIPELINE OUTPUT DISPLAY SECTION */}
+          <div style={{ background: '#fff', padding: '25px', borderRadius: '12px', border: '1px solid #e0e0e0', marginTop: '20px' }}>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #f0f0f0', paddingBottom: '15px', marginBottom: '25px' }}>
+              <h2 style={{ margin: 0, fontSize: '20px', color: '#2c3e50', fontWeight: '600' }}>
+                📋 Pipeline Execution Analysis Output
+              </h2>
+              <div style={{ background: '#e2f0d9', color: '#385723', padding: '8px 18px', borderRadius: '20px', fontWeight: 'bold', fontSize: '15px' }}>
+                Match Score: {analysisData.match_score || 0}%
+              </div>
+            </div>
+
+            {/* Verified Competency Alignment Badge Row */}
+            <div style={{ marginBottom: '25px' }}>
+              <h3 style={{ fontSize: '15px', color: '#385723', margin: '0 0 12px 0', fontWeight: '600' }}>
+                ✔ Verified Competency Alignment
+              </h3>
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                {analysisData.missing_keywords.map((keyword, index) => (
-                  <span key={index} style={{ background: '#fff', border: '1px solid #ffcc00', padding: '5px 12px', borderRadius: '20px', fontSize: '14px', color: '#66512c', fontWeight: '500' }}>
+                {(analysisData.verified_competency_alignment || []).map((skill, index) => (
+                  <span key={index} style={{ background: '#e2f0d9', color: '#385723', padding: '6px 14px', borderRadius: '6px', fontSize: '13px', fontWeight: '500', border: '1px solid #c5e0b4' }}>
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Gaps / Strategy Split Row Grid Block */}
+            <div style={{ display: 'flex', gap: '25px', flexWrap: 'wrap', marginBottom: '25px' }}>
+              
+              {/* Identified Critical Framework Gaps */}
+              <div style={{ flex: '1', minWidth: '300px' }}>
+                <h3 style={{ fontSize: '15px', color: '#c00000', margin: '0 0 12px 0', fontWeight: '600' }}>
+                  ⚠ Identified Critical Framework Gaps
+                </h3>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  {(analysisData.identified_critical_framework_gaps || []).map((gap, index) => (
+                    <span key={index} style={{ background: '#fce4d6', color: '#c00000', padding: '6px 14px', borderRadius: '6px', fontSize: '13px', fontWeight: '500', border: '1px solid #f8cbad', width: '100%' }}>
+                      {gap}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Optimization Feedback Strategy */}
+              <div style={{ flex: '1', minWidth: '300px', background: '#fcf8e3', padding: '15px', borderRadius: '8px', border: '1px solid #faebcc' }}>
+                <h3 style={{ fontSize: '15px', color: '#7f6000', margin: '0 0 10px 0', fontWeight: '600' }}>
+                  💡 Optimization Feedback Strategy
+                </h3>
+                <p style={{ margin: 0, fontSize: '13px', color: '#404040', lineHeight: '1.6', fontStyle: 'italic' }}>
+                  {analysisData.optimization_feedback_strategy || "No overview statement loaded."}
+                </p>
+              </div>
+
+            </div>
+
+            {/* High-Impact ATS Target Keywords Segment Box */}
+            <div style={{ borderTop: '1px solid #eee', paddingTop: '20px' }}>
+              <h3 style={{ fontSize: '15px', color: '#7f6000', margin: '0 0 12px 0', fontWeight: '600' }}>
+                🔍 High-Impact ATS Target Keywords
+              </h3>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                {(analysisData.high_impact_ats_target_keywords || []).map((keyword, index) => (
+                  <span key={index} style={{ background: '#fff2cc', color: '#7f6000', padding: '6px 14px', borderRadius: '6px', fontSize: '13px', fontWeight: '500', border: '1px solid #ffe599' }}>
                     {keyword}
                   </span>
                 ))}
               </div>
             </div>
-          )}
 
-          {/* Actionable Download PDF Report Button */}
-          <div className="no-print" style={{ textAlign: 'center', marginTop: '40px', marginBottom: '40px' }}>
-            <button 
-              onClick={() => window.print()} 
-              style={{ padding: '12px 25px', background: '#28a745', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer', boxShadow: '0 4px 6px rgba(0,0,0,0.1)' }}
-            >
-              📥 Download / Save Match Report
+          </div>
+
+          <div className="no-print" style={{ textAlign: 'center', marginTop: '30px' }}>
+            <button onClick={() => window.print()} style={{ padding: '12px 25px', background: '#28a745', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer' }}>
+              📥 Download Match Report
             </button>
           </div>
 

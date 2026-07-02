@@ -1,17 +1,26 @@
 import os
+import google.generativeai as genai
 from dotenv import load_dotenv
-from google import genai
 
 load_dotenv()
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+api_key = os.getenv("GEMINI_API_KEY")
 
-def call_gemini_api(prompt_text: str):
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt_text
-    )
+# Simple, standard configuration that works across all older library packages
+genai.configure(api_key=api_key)
 
-    return response.text
+def call_gemini_api(prompt_text: str) -> str:
+    """
+    Submits the prompt text to Google Gemini using the universally supported legacy identifier.
+    """
+    try:
+        # Switching to 'gemini-pro' completely bypasses the gemini-1.5 404 version constraints
+        model = genai.GenerativeModel("gemini-pro")
+        response = model.generate_content(prompt_text)
+        
+        if response and response.text:
+            return response.text
+        return "{}"
+    except Exception as e:
+        print(f"Direct API Client Connection Breakdown: {str(e)}")
+        raise e 
