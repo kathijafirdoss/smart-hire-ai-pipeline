@@ -47,17 +47,17 @@ function App() {
     formData.append("job_description", jobDescription);
 
     try {
-      const response = await fetch("http://localhost:8000/api/analyze", {
+      const response = await fetch("https://smarthire-ai-9m5g.onrender.com/match-job", {
         method: "POST",
         body: formData,
       });
 
       if (!response.ok) {
-        throw new Error("Server responded with an error status.");
+        throw new Error("Serv\er responded with an error status.");
       }
 
       const data = await response.json();
-      setAnalysisData(data);
+      setAnalysisData(data)
     } catch (error) {
       console.error("Analysis Error:", error);
       alert("Analysis processing failed. Ensure backend server is running on port 8000.");
