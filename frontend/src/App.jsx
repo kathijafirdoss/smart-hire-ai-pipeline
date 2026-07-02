@@ -47,20 +47,21 @@ function App() {
     formData.append("job_description", jobDescription);
 
     try {
+      // 🌟 FIXED: Swapped to your live Render API endpoint
       const response = await fetch("https://smarthire-ai-9m5g.onrender.com/match-job", {
         method: "POST",
         body: formData,
       });
 
       if (!response.ok) {
-        throw new Error("Serv\er responded with an error status.");
+        throw new Error("Server responded with an error status.");
       }
 
       const data = await response.json();
-      setAnalysisData(data)
+      setAnalysisData(data);
     } catch (error) {
       console.error("Analysis Error:", error);
-      alert("Analysis processing failed. Ensure backend server is running on port 8000.");
+      alert("Analysis processing failed. Ensure your Render backend is awake and running.");
     } finally {
       setLoading(false);
     }
@@ -69,19 +70,23 @@ function App() {
   // --- DATA TRANSFORMATIONS ---
   const getRadarData = () => {
     if (!analysisData) return [];
+    // 🌟 FIXED: Added optional chaining fallback to avoid crashes if keywords list is absent
+    const missingKeywordsCount = analysisData.missing_keywords?.length || 0;
     return [
       { subject: 'Skills Match', score: analysisData.match_score || 0, fullMark: 100 },
       { subject: 'Experience Alignment', score: (analysisData.match_score > 20 ? analysisData.match_score - 10 : 30), fullMark: 100 },
-      { subject: 'Keyword Presence', score: 100 - (analysisData.missing_keywords?.length * 10 || 20), fullMark: 100 },
+      { subject: 'Keyword Presence', score: 100 - (missingKeywordsCount * 10 || 20), fullMark: 100 },
       { subject: 'Role Relevancy', score: analysisData.match_score || 0, fullMark: 100 },
     ];
   };
 
   const getBarData = () => {
     if (!analysisData) return [];
+    // 🌟 FIXED: Added optional chaining fallback
+    const missingKeywordsCount = analysisData.missing_keywords?.length || 0;
     return [
       { name: 'Core Match Score', Score: analysisData.match_score || 0 },
-      { name: 'Missing Keywords Penalty', Penalty: analysisData.missing_keywords?.length * 5 || 15 }
+      { name: 'Missing Keywords Penalty', Penalty: missingKeywordsCount * 5 || 0 }
     ];
   };
 
@@ -94,7 +99,7 @@ function App() {
         <p className="no-print" style={{ color: '#555' }}>Instantly compare resumes against job descriptions with intelligent analytics.</p>
       </header>
 
-      {/* --- INPUT CONTROLS SECTION (Hides on PDF save) --- */}
+      {/* --- INPUT CONTROLS SECTION --- */}
       <section className="input-section" style={{ background: '#f9f9f9', padding: '20px', borderRadius: '8px', marginBottom: '30px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)' }}>
         
         {/* File Uploader */}
@@ -170,7 +175,7 @@ function App() {
           <div style={{ display: 'flex', justifyContent: 'space-around', gap: '20px', flexWrap: 'wrap', marginBottom: '4px' }}>
             <div style={{ textAlign: 'center', padding: '20px', background: '#e6f2ff', borderRadius: '8px', minWidth: '200px' }}>
               <span style={{ fontSize: '14px', color: '#555', textTransform: 'uppercase', fontWeight: 'bold' }}>Overall Match Score</span>
-              <h2 style={{ fontSize: '48px', color: '#0066cc', margin: '5px 0' }}>{analysisData.match_score}%</h2>
+              <h2 style={{ fontSize: '48px', color: '#0066cc', margin: '5px 0' }}>{analysisData.match_score || 0}%</h2>
             </div>
           </div>
 
