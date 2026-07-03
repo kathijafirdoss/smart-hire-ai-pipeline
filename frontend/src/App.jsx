@@ -10,6 +10,7 @@ function App() {
   const [resumeText, setResumeText] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false); // Tracks file compilation state
   const [analysisData, setAnalysisData] = useState(null);
 
   const handleFileChange = (e) => {
@@ -45,6 +46,44 @@ function App() {
       alert("Analysis processing failed. Ensure backend server is running on port 8000.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // --- 🌟 NEW: BACKEND API PDF DOWNLOAD INTEGRATION STREAM 🌟 ---
+  const handleDownloadReport = async () => {
+    if (!analysisData) return;
+    
+    setDownloading(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8000/api/download-report", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(analysisData),
+      });
+
+      if (!response.ok) throw new Error("Failed to compile or stream PDF file from API endpoint.");
+
+      // Receive binary blob stream from FastAPI FileResponse 
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      
+      // Forces a programmatic trigger to download the file directly in-browser
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = "SmartHire_Match_Report.pdf";
+      document.body.appendChild(link);
+      link.click();
+      
+      // Garbage clean up memory management bounds
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("PDF Downloader runtime breakdown:", error);
+      alert("Failed to build PDF report. Please verify your Python backend dependencies.");
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -214,9 +253,23 @@ function App() {
 
           </div>
 
+          {/* 📥 UPDATED NATIVE API TRIGGER DOWNLOAD BUTTON */}
           <div className="no-print" style={{ textAlign: 'center', marginTop: '30px' }}>
-            <button onClick={() => window.print()} style={{ padding: '12px 25px', background: '#28a745', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer' }}>
-              📥 Download Match Report
+            <button 
+              onClick={handleDownloadReport} 
+              disabled={downloading}
+              style={{ 
+                padding: '12px 25px', 
+                background: downloading ? '#6c757d' : '#28a745', 
+                color: '#fff', 
+                border: 'none', 
+                borderRadius: '6px', 
+                fontWeight: 'bold', 
+                fontSize: '16px', 
+                cursor: downloading ? 'not-allowed' : 'pointer' 
+              }}
+            >
+              {downloading ? "🔄 Compiling System PDF..." : "📥 Download Match Report"}
             </button>
           </div>
 

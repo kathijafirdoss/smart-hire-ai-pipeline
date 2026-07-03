@@ -2,10 +2,12 @@ import os
 import json
 import io
 from fastapi import APIRouter, File, UploadFile, Form, HTTPException
+from fastapi.responses import FileResponse
 import pypdf
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+import fpdf  # Explicitly used to build structural file generation routines
 
 # Load variables before initializing the client engine
 load_dotenv()
@@ -115,3 +117,62 @@ async def analyze_resume(
             "optimization_feedback_strategy": f"Engine trace exception: {str(ai_err)}",
             "high_impact_ats_target_keywords": ["System Integration", "Performance Monitoring"]
         }
+
+# --- 🌟 NATIVE PDF COMPLIANT ROUTE UPDATE 🌟 ---
+@router.post("/api/download-report")
+async def generate_and_download_report(data: dict):
+    try:
+        pdf = fpdf.FPDF()
+        pdf.add_page()
+        
+        # Title
+        pdf.set_font("Arial", "B", 18)
+        pdf.set_text_color(40, 102, 204) 
+        pdf.cell(0, 12, "SmartHire AI -- ATS Performance Report", ln=1, align="C")
+        pdf.ln(5)
+        
+        # Compatibility Score
+        pdf.set_font("Arial", "B", 14)
+        pdf.set_text_color(44, 62, 80)
+        pdf.cell(0, 10, f"Overall Job Compatibility Score: {data.get('match_score', 0)}%", ln=1)
+        pdf.ln(4)
+        
+        # Feedback Strategy text block
+        pdf.set_font("Arial", "B", 12)
+        pdf.cell(0, 8, "Optimization Feedback Strategy:", ln=1)
+        pdf.set_font("Arial", "I", 10)
+        pdf.set_text_color(60, 60, 60)
+        
+        # Sanitize symbols to prevent FPDF string rendering bugs
+        clean_strategy = str(data.get('optimization_feedback_strategy', 'No data loaded.')).encode('latin-1', 'ignore').decode('latin-1')
+        pdf.multi_cell(0, 6, clean_strategy)
+        pdf.ln(6)
+        
+        # Target Keywords
+        pdf.set_font("Arial", "B", 12)
+        pdf.set_text_color(44, 62, 80)
+        pdf.cell(0, 8, "Recommended High-Impact Keywords to Embed:", ln=1)
+        pdf.set_font("Arial", "", 10)
+        
+        keywords_list = data.get('high_impact_ats_target_keywords', [])
+        if keywords_list:
+            keywords_string = ", ".join(keywords_list).encode('latin-1', 'ignore').decode('latin-1')
+            pdf.multi_cell(0, 6, keywords_string)
+        else:
+            pdf.cell(0, 6, "None flagged for addition.", ln=1)
+            
+        output_file_name = "SmartHire_Match_Report.pdf"
+        pdf.output(output_file_name)
+        
+        if os.path.exists(output_file_name):
+            return FileResponse(
+                path=output_file_name,
+                filename=output_file_name,
+                media_type="application/pdf"
+            )
+        else:
+            raise HTTPException(status_code=500, detail="Local PDF compilation generation mismatch.")
+            
+    except Exception as e:
+        print(f"PDF Assembly Failure exception route: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to compile PDF stream: {str(e)}")
