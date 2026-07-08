@@ -7,7 +7,7 @@ import pypdf
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-import fpdf  # Explicitly used to build structural file generation routines
+import fpdf  # Ensure you run 'pip install fpdf2' inside your active virtual environment
 
 # Load variables before initializing the client engine
 load_dotenv()
@@ -118,37 +118,37 @@ async def analyze_resume(
             "high_impact_ats_target_keywords": ["System Integration", "Performance Monitoring"]
         }
 
-# --- 🌟 NATIVE PDF COMPLIANT ROUTE UPDATE 🌟 ---
+# --- PROGRAMMATIC PDF DOWNLOAD ROUTE ---
 @router.post("/api/download-report")
 async def generate_and_download_report(data: dict):
     try:
         pdf = fpdf.FPDF()
         pdf.add_page()
         
-        # Title
+        # Report Title Accent Header
         pdf.set_font("Arial", "B", 18)
         pdf.set_text_color(40, 102, 204) 
         pdf.cell(0, 12, "SmartHire AI -- ATS Performance Report", ln=1, align="C")
         pdf.ln(5)
         
-        # Compatibility Score
+        # Compatibility Score Bar
         pdf.set_font("Arial", "B", 14)
         pdf.set_text_color(44, 62, 80)
         pdf.cell(0, 10, f"Overall Job Compatibility Score: {data.get('match_score', 0)}%", ln=1)
         pdf.ln(4)
         
-        # Feedback Strategy text block
+        # Feedback Strategy Block
         pdf.set_font("Arial", "B", 12)
         pdf.cell(0, 8, "Optimization Feedback Strategy:", ln=1)
         pdf.set_font("Arial", "I", 10)
         pdf.set_text_color(60, 60, 60)
         
-        # Sanitize symbols to prevent FPDF string rendering bugs
+        # Sanitize text blocks to safeguard FPDF latin-1 compression layout engine
         clean_strategy = str(data.get('optimization_feedback_strategy', 'No data loaded.')).encode('latin-1', 'ignore').decode('latin-1')
         pdf.multi_cell(0, 6, clean_strategy)
         pdf.ln(6)
         
-        # Target Keywords
+        # High Impact Keywords Block
         pdf.set_font("Arial", "B", 12)
         pdf.set_text_color(44, 62, 80)
         pdf.cell(0, 8, "Recommended High-Impact Keywords to Embed:", ln=1)
@@ -171,8 +171,8 @@ async def generate_and_download_report(data: dict):
                 media_type="application/pdf"
             )
         else:
-            raise HTTPException(status_code=500, detail="Local PDF compilation generation mismatch.")
+            raise HTTPException(status_code=500, detail="Local PDF compilation mismatch.")
             
     except Exception as e:
-        print(f"PDF Assembly Failure exception route: {str(e)}")
+        print(f"PDF Assembly Failure: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to compile PDF stream: {str(e)}")

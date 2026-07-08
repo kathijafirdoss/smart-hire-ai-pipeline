@@ -10,7 +10,7 @@ function App() {
   const [resumeText, setResumeText] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
-  const [downloading, setDownloading] = useState(false); // Tracks file compilation state
+  const [downloading, setDownloading] = useState(false);
   const [analysisData, setAnalysisData] = useState(null);
 
   const handleFileChange = (e) => {
@@ -34,7 +34,7 @@ function App() {
     formData.append("job_description", jobDescription);
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'https://smarthire-ai-production-07d5.up.railway.app'}/api/analyze`, {
+      const response = await fetch("http://127.0.0.1:8000/api/analyze", {
         method: "POST",
         body: formData,
       });
@@ -49,39 +49,30 @@ function App() {
     }
   };
 
-  // --- 🌟 NEW: BACKEND API PDF DOWNLOAD INTEGRATION STREAM 🌟 ---
   const handleDownloadReport = async () => {
-    if (!analysisData) return;
-    
+    if (!analysisData) return alert("No metrics present to export.");
     setDownloading(true);
+
     try {
-const response = await fetch(`${import.meta.env.VITE_API_URL || 'https://smarthire-ai-production-07d5.up.railway.app'}/api/download-report`, {
+      const response = await fetch("http://127.0.0.1:8000/api/download-report", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(analysisData),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(analysisData)
       });
 
-      if (!response.ok) throw new Error("Failed to compile or stream PDF file from API endpoint.");
-
-      // Receive binary blob stream from FastAPI FileResponse 
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
+      if (!response.ok) throw new Error("Could not compile binary report file stream.");
       
-      // Forces a programmatic trigger to download the file directly in-browser
+      const blob = await response.blob();
+      const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = url;
-      link.download = "SmartHire_Match_Report.pdf";
+      link.href = downloadUrl;
+      link.setAttribute('download', 'SmartHire_Match_Report.pdf');
       document.body.appendChild(link);
       link.click();
-      
-      // Garbage clean up memory management bounds
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error("PDF Downloader runtime breakdown:", error);
-      alert("Failed to build PDF report. Please verify your Python backend dependencies.");
+      link.parentNode.removeChild(link);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to compile or fetch the automated PDF layout download payload.");
     } finally {
       setDownloading(false);
     }
@@ -110,7 +101,7 @@ const response = await fetch(`${import.meta.env.VITE_API_URL || 'https://smarthi
       
       <header style={{ textAlign: 'center', marginBottom: '30px' }}>
         <h1>🎯 SmartHire AI</h1>
-        <p className="no-print" style={{ color: '#555' }}>Instantly compare resumes against job descriptions with intelligent analytics.</p>
+        <p style={{ color: '#555' }}>Instantly compare resumes against job descriptions with intelligent analytics.</p>
       </header>
 
       {/* --- INPUT SECTIONS --- */}
@@ -253,23 +244,9 @@ const response = await fetch(`${import.meta.env.VITE_API_URL || 'https://smarthi
 
           </div>
 
-          {/* 📥 UPDATED NATIVE API TRIGGER DOWNLOAD BUTTON */}
-          <div className="no-print" style={{ textAlign: 'center', marginTop: '30px' }}>
-            <button 
-              onClick={handleDownloadReport} 
-              disabled={downloading}
-              style={{ 
-                padding: '12px 25px', 
-                background: downloading ? '#6c757d' : '#28a745', 
-                color: '#fff', 
-                border: 'none', 
-                borderRadius: '6px', 
-                fontWeight: 'bold', 
-                fontSize: '16px', 
-                cursor: downloading ? 'not-allowed' : 'pointer' 
-              }}
-            >
-              {downloading ? "🔄 Compiling System PDF..." : "📥 Download Match Report"}
+          <div style={{ textAlign: 'center', marginTop: '30px' }}>
+            <button onClick={handleDownloadReport} disabled={downloading} style={{ padding: '12px 25px', background: '#28a745', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '16px', cursor: 'pointer' }}>
+              {downloading ? "📥 Compiling Report..." : "📥 Download Match Report"}
             </button>
           </div>
 
